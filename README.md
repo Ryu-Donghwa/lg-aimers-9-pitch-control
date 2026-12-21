@@ -264,8 +264,4 @@ figures/      EDA 그림
 ```
 
 ## 참고와 도움
-
-- 이번 시즌 성적 분리, 차이만 학습, 팀별 보정의 아이디어는
-  mk_isos님의 블로그 [4편](https://mkisos.tistory.com/entry/lgaimers9-project-4),
-  [5편](https://mkisos.tistory.com/entry/lgaimers9-project-5)을 참고해 직접 구현하고 검증했다.
 - 코드 작성과 실험 실행에는 AI 도구(Claude Code)의 도움을 받았다.

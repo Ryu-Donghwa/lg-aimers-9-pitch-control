@@ -1,0 +1,8 @@
+# 최종 모델 (src/)
+scikit-learn==1.8.0
+joblib==1.5.3
+pandas==2.3.3
+xgboost==2.1.4
+# 실험과 그림 (experiments/)
+lightgbm==4.7.0
+matplotlib==3.11.1

@@ -1,0 +1,10 @@
+# 대회 데이터와 데이터에서 만든 파일은 올리지 않는다
+data/
+model/
+output/
+experiments/oof/
+*.csv
+*.pkl
+*.npy
+*.zip
+__pycache__/

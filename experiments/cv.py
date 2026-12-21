@@ -122,6 +122,11 @@ def score(y, p):
     return 100000 * (1 - np.mean((p - y) ** 2) / (r * (1 - r)))
 
 
+def brier(y, p):
+    """Brier Score (낮을수록 좋다)."""
+    return np.mean((p - y) ** 2)
+
+
 def team_correction(df, year, seed):
     """앞선 시즌의 (실제 - 예측)에서 팀 사이의 차이만 뽑아 보정값을 만든다."""
     past = [(s, load_oof("batter", s, seed)) for s in YEARS if s < year]
@@ -143,21 +148,25 @@ def team_correction(df, year, seed):
     return total
 
 
-def report(df, years, seed):
+def report(df, years, seed, metric="score"):
+    measure = score if metric == "score" else brier
     table = {}
+    correlations = {}
     for year in years:
         rows = df[df["season"] == year]
         y = rows[TARGET_COL].to_numpy()
         preds = {c: load_oof(c, year, seed) for c in CONFIGS}
-        out = {c: score(y, p) for c, p in preds.items() if p is not None}
-        out["start"] = score(
+        if preds["batter"] is not None and preds["lgbm"] is not None:
+            correlations[year] = np.corrcoef(preds["batter"], preds["lgbm"])[0, 1]
+        out = {c: measure(y, p) for c, p in preds.items() if p is not None}
+        out["start"] = measure(
             y, rows["cur_pitcher_success_rate"].to_numpy(dtype="float64"))
         if preds["batter"] is not None:
             if preds["lgbm"] is not None:
-                out["blend"] = score(y, (preds["batter"] + preds["lgbm"]) / 2)
+                out["blend"] = measure(y, (preds["batter"] + preds["lgbm"]) / 2)
             corr = team_correction(df, year, seed)
             if corr is not None:
-                out["team"] = score(y, np.clip(preds["batter"] + corr, 0, 1))
+                out["team"] = measure(y, np.clip(preds["batter"] + corr, 0, 1))
         table[year] = out
     result = pd.DataFrame(table).T
     order = ["start"] + CONFIGS[:4] + ["lgbm", "blend", "team"]
@@ -165,7 +174,10 @@ def report(df, years, seed):
     if len(years) > 1:
         # 일부 시즌이 빠진 열은 평균을 내지 않는다
         result.loc["mean"] = result.mean(skipna=False)
-    print(result.round(1).to_string(na_rep="-"))
+    print(result.round(1 if metric == "score" else 6).to_string(na_rep="-"))
+    if correlations:
+        shown = {y: round(float(c), 4) for y, c in correlations.items()}
+        print("batter와 lgbm의 예측 상관계수:", shown)
 
 
 def main():
@@ -173,6 +185,8 @@ def main():
     parser.add_argument("configs", nargs="*", help=f"생략하면 전체: {CONFIGS}")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--years", type=int, nargs="+", default=YEARS, choices=YEARS)
+    parser.add_argument("--metric", choices=["score", "brier"], default="score",
+                        help="결과 표에 출력할 지표")
     args = parser.parse_args()
     unknown = [c for c in args.configs if c not in CONFIGS]
     if unknown:
@@ -191,7 +205,7 @@ def main():
                             df[df["season"] == year], features[config], args.seed)
             np.save(path, p)
 
-    report(df, args.years, args.seed)
+    report(df, args.years, args.seed, args.metric)
 
 
 if __name__ == "__main__":
